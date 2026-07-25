@@ -1,0 +1,9 @@
+{
+  "name": "caveman-zh-CN",
+  "version": "1.0.0",
+  "description": "Caveman 简体中文版：让 AI agent 用极简风格回话，输出 token 少 65%，技术内容零损失。",
+  "author": {
+    "name": "VictorLin",
+    "url": "https://github.com/Hayatelin"
+  }
+}

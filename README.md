@@ -33,6 +33,15 @@ caveman 不是把 agent 的**脑袋**变小，是把**嘴巴**变小。
 
 ### Claude Code
 
+**方式一：plugin marketplace（最快）**
+
+```
+/plugin marketplace add Hayatelin/caveman-zh-CN
+/plugin install caveman-zh-CN@caveman-zh-CN
+```
+
+**方式二：手动复制**
+
 ```bash
 git clone https://github.com/Hayatelin/caveman-zh-CN.git
 cp -r caveman-zh-CN/skills/* ~/.claude/skills/
