@@ -62,7 +62,7 @@ totals: N🔴 N🟡 N🔵 N❓
 **定位 → 修 → 验**（最常用）：
 1. `cavecrew-investigator` 返回位置清单。
 2. 主线程挑 1-2 个位置，把路径交给 `cavecrew-builder`。
-3. `cavecrew-reviewer` 稽核那份 diff。
+3. `cavecrew-reviewer` 审计那份 diff。
 
 **平行侦察**（调查范围很广时）：
 在同一则消息里同时派 2-3 个 `cavecrew-investigator`（不同角度：定义 vs 调用端 vs 测试）。在主线程汇整。

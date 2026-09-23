@@ -8,7 +8,7 @@
 
 只输出消息本身。不 stage、不 commit、不 amend。
 
-## 怎么叫用
+## 怎么调用
 
 ```
 /caveman-commit

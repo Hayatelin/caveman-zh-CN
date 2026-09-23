@@ -10,7 +10,7 @@
 
 只产出留言——不按 approve、不 request changes、不跑 linter。
 
-## 怎么叫用
+## 怎么调用
 
 ```
 /caveman-review

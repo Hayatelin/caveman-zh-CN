@@ -3,7 +3,7 @@ name: caveman-review
 description: >
   超高压缩的 code review 留言。砍掉 PR 回馈的噪音，保留可运行的信号。
   每则留言只有一行：位置、问题、修法。当用户说 "review this PR"、"code review"、
-  "review the diff"、"/review"，或叫用 /caveman-review 时使用。
+  "review the diff"、"/review"，或调用 /caveman-review 时使用。
   审查 pull request 时会自动触发。
 ---
 

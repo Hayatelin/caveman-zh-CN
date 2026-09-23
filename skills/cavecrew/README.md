@@ -18,7 +18,7 @@
 
 这个 skill 是判断指南，不是 slash command。对话中提到委派时就会激活。
 
-## 怎么叫用
+## 怎么调用
 
 由 "delegate to subagent"、"use cavecrew"、"spawn investigator"、"save context"、"compressed agent output" 这类说法触发。
 
@@ -28,7 +28,7 @@
 
 1. `cavecrew-investigator` 返回位置清单（`path:line — symbol — note`）
 2. 主线程挑 1-2 个位置，把路径交给 `cavecrew-builder`
-3. `cavecrew-reviewer` 稽核产出的 diff
+3. `cavecrew-reviewer` 审计产出的 diff
 
 平行侦察：在同一则消息里同时派 2-3 个 `cavecrew-investigator`，各自负责不同角度（定义、调用端、测试）。在主线程汇整。
 

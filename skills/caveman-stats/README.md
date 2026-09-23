@@ -8,7 +8,7 @@
 
 每次运行也会写入一个累计节省量的 suffix 文件，供 statusline 徽章使用（`⛏ 12.4k`）。
 
-## 怎么叫用
+## 怎么调用
 
 ```
 /caveman-stats
