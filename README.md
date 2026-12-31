@@ -1,10 +1,23 @@
 # Caveman 简体中文版（caveman-zh-CN）
 
+## 版本说明
+
+这里的翻译大致对应原版 2026-07-03 的版本（当时没有记下 commit，这是事后比对内容推定的），之后原版的改动都没有收进来。只有 `caveman-compress` 在 Windows 中文环境会损坏文件的问题，2026-12-31 另外修过。最新内容请看原版 [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman)。
+
+和原版现状（查到 2026-12-22）的主要差别：
+
+- 原版现在用 `/caveman`、`/ultracave`、`/megacave` 三个指令选模式。下面写的 lite／full／ultra 和三个 wenyan 等级是旧的分法。
+- 原版多了 15 个 skill，这里没有。
+- 原版从 3.0.0（2026-09-30 发布）起改用 Apache-2.0 许可证。这里的内容来自更早的版本，沿用 MIT。
+- 这里的 `/caveman-stats` 不会运行，因为它需要的 `hooks/` 没有收进这个 repo。
+
+---
+
 > 话少一点，token 省一点。
 
 让你的 AI coding agent 改用“原始人模式”讲话：**输出 token 少 65%，技术内容一个字不掉。**
 
-这是 [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) 的**简体中文本地化版本**。原项目在 GitHub 上有近 7 万颗星，是 2026 年最红的 Claude Code skill 之一。本版把全部 skill 指令、agent 定义与 slash command 翻成简体中文，并针对中文使用情境重新调整了范例与规则。
+这是 [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) 的**简体中文本地化版本**。原项目在 2026 年 7 月翻译时有近 7 万颗星，是 2026 年最红的 Claude Code skill 之一。本版把全部 skill 指令、agent 定义与 slash command 翻成简体中文，并针对中文使用情境重新调整了范例与规则。
 
 繁体中文版请看 [caveman-zh-TW](https://github.com/Hayatelin/caveman-zh-TW)。
 
@@ -109,7 +122,7 @@ caveman mode
 | `caveman-commit` | 产生极简的 commit 消息 |
 | `caveman-review` | 压缩 code review 的回馈 |
 | `caveman-compress` | 压缩 memory / context 文件 |
-| `caveman-stats` | 统计省下多少 token |
+| `caveman-stats` | 统计省下多少 token（这个 repo 里不会运行，见最上方说明） |
 | `caveman-help` | 说明各项功能 |
 | `cavecrew` | 派 subagent 时一并套用压缩 |
 
