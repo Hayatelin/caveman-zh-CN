@@ -4,10 +4,10 @@ import sys
 
 # Support both direct execution and module import
 try:
-    from .validate import validate
+    from .validate import read_file, validate
 except ImportError:
     sys.path.insert(0, str(Path(__file__).parent))
-    from validate import validate
+    from validate import read_file, validate
 
 try:
     import tiktoken
@@ -23,8 +23,8 @@ def count_tokens(text):
 
 
 def benchmark_pair(orig_path: Path, comp_path: Path):
-    orig_text = orig_path.read_text()
-    comp_text = comp_path.read_text()
+    orig_text = read_file(orig_path)
+    comp_text = read_file(comp_path)
 
     orig_tokens = count_tokens(orig_text)
     comp_tokens = count_tokens(comp_text)
@@ -42,6 +42,12 @@ def print_table(rows):
 
 
 def main():
+    # A cp950/cp936 console cannot print the table's ✅ / ❌.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
+
     # Direct file pair: python3 benchmark.py original.md compressed.md
     if len(sys.argv) == 3:
         orig = Path(sys.argv[1]).resolve()

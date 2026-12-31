@@ -6,11 +6,13 @@ Usage:
     python scripts/compress.py <filepath>
 """
 
+import codecs
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import List
 
@@ -111,9 +113,46 @@ def strip_llm_wrapper(text: str) -> str:
     return text
 
 from .detect import should_compress
-from .validate import validate
+from .validate import decode_utf8, normalize_newlines, validate
 
 MAX_RETRIES = 2
+
+
+# ---------- File I/O ----------
+
+
+def detect_newline(data: bytes) -> str:
+    """Dominant newline of the original file."""
+    crlf = data.count(b"\r\n")
+    counts = {"\n": data.count(b"\n") - crlf, "\r\n": crlf, "\r": data.count(b"\r") - crlf}
+    return max(counts, key=counts.get)
+
+
+def encode_like_original(text: str, original: bytes) -> bytes:
+    """UTF-8 bytes with the original file's BOM and newline style."""
+    text = normalize_newlines(text).replace("\n", detect_newline(original))
+    bom = codecs.BOM_UTF8 if original.startswith(codecs.BOM_UTF8) else b""
+    return bom + text.encode("utf-8")
+
+
+def stage_beside(target: Path, data: bytes) -> Path:
+    """Write ``data`` to a temp file next to ``target``, with its permissions.
+
+    The caller publishes it with os.replace(), so ``target`` is never partly
+    written. A failed write removes the temp file.
+    """
+    fd, name = tempfile.mkstemp(dir=str(target.parent), prefix=target.name + ".", suffix=".tmp")
+    os.close(fd)
+    staged = Path(name)
+    try:
+        staged.write_bytes(data)
+        with open(staged, "r+b") as f:
+            os.fsync(f.fileno())
+        shutil.copymode(target, staged)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        raise
+    return staged
 
 
 # ---------- Claude Calls ----------
@@ -126,11 +165,9 @@ def call_claude(prompt: str) -> str:
     back to the ``claude --print`` CLI (which handles desktop auth).
 
     On Windows the CLI subprocess decoding defaults to the system codepage
-    (cp1251 / cp1252) and crashes on UTF-8 output — see issue #152. Pinning
-    ``encoding="utf-8"`` with ``errors="replace"`` matches the CLI's actual
-    native I/O and prevents the UnicodeDecodeError before validation can
-    report. Windows users with non-ASCII content can also set
-    ``ANTHROPIC_API_KEY`` to route through the SDK and skip the subprocess.
+    and crashes on UTF-8 output — see issue #152. The pipes are therefore
+    handled as bytes: prompt encoded as UTF-8, stdout decoded strictly (no
+    replacement characters may reach the file), stderr decoded leniently.
     """
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if api_key:
@@ -156,16 +193,18 @@ def call_claude(prompt: str) -> str:
     try:
         result = subprocess.run(
             [claude_bin, "--print"],
-            input=prompt,
-            text=True,
+            input=prompt.encode("utf-8"),
             capture_output=True,
             check=True,
-            encoding="utf-8",
-            errors="replace",
         )
-        return strip_llm_wrapper(result.stdout.strip())
     except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Claude call failed:\n{e.stderr}")
+        stderr = (e.stderr or b"").decode("utf-8", errors="replace")
+        raise RuntimeError(f"Claude call failed:\n{stderr}")
+    try:
+        output = result.stdout.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise RuntimeError("claude CLI 的输出不是有效的 UTF-8，已中止。") from e
+    return strip_llm_wrapper(normalize_newlines(output).strip())
 
 
 def build_compress_prompt(original: str) -> str:
@@ -246,7 +285,9 @@ def compress_file(filepath: Path) -> bool:
         print("Skipping (not natural language)")
         return False
 
-    original_text = filepath.read_text(errors="ignore")
+    # Strict decode BEFORE anything is created or written.
+    original_bytes = filepath.read_bytes()
+    original_text = decode_utf8(original_bytes, filepath)
     # Store backup outside the source directory so skill auto-loaders don't
     # re-ingest the `.original.md` copy as a live file. Mirror the source's
     # parent-dir name + stem under a platform-aware base to reduce collisions.
@@ -300,9 +341,13 @@ def compress_file(filepath: Path) -> bool:
     # touching the input file. If the filesystem dropped bytes (encoding,
     # antivirus, disk full), unlink the bad backup and abort instead of
     # leaving the user with a corrupt backup + compressed primary.
-    backup_path.write_text(original_text)
-    backup_readback = backup_path.read_text(errors="ignore")
-    if backup_readback != original_text:
+    try:
+        backup_path.write_bytes(original_bytes)
+        backup_ok = backup_path.read_bytes() == original_bytes
+    except BaseException:
+        backup_path.unlink(missing_ok=True)  # never leave a partial backup
+        raise
+    if not backup_ok:
         print(f"❌ Backup write verification failed: {backup_path}")
         print("   In-memory original differs from on-disk backup. Aborting before touching the input file.")
         try:
@@ -310,33 +355,42 @@ def compress_file(filepath: Path) -> bool:
         except OSError:
             pass
         return False
-    filepath.write_text(compressed)
 
-    # Step 2: Validate + Retry
-    for attempt in range(MAX_RETRIES):
-        print(f"\nValidation attempt {attempt + 1}")
+    # Step 2: Validate + Retry. Candidates are validated in a temp file; the
+    # input file is replaced only by a result that passed.
+    candidate = None
+    try:
+        candidate = stage_beside(filepath, encode_like_original(compressed, original_bytes))
+        for attempt in range(MAX_RETRIES):
+            print(f"\nValidation attempt {attempt + 1}")
 
-        result = validate(backup_path, filepath)
+            result = validate(backup_path, candidate)
 
-        if result.is_valid:
-            print("Validation passed")
-            break
+            if result.is_valid:
+                os.replace(candidate, filepath)
+                print("Validation passed")
+                break
 
-        print("❌ Validation failed:")
-        for err in result.errors:
-            print(f"   - {err}")
+            print("❌ Validation failed:")
+            for err in result.errors:
+                print(f"   - {err}")
 
-        if attempt == MAX_RETRIES - 1:
-            # Restore original on failure
-            filepath.write_text(original_text)
-            backup_path.unlink(missing_ok=True)
-            print("❌ Failed after retries — original restored")
-            return False
+            if attempt == MAX_RETRIES - 1:
+                backup_path.unlink(missing_ok=True)
+                print("❌ Failed after retries — original left unchanged")
+                return False
 
-        print("Fixing with Claude...")
-        compressed = call_claude(
-            build_fix_prompt(original_text, compressed, result.errors)
-        )
-        filepath.write_text(compressed)
+            print("Fixing with Claude...")
+            compressed = call_claude(
+                build_fix_prompt(original_text, compressed, result.errors)
+            )
+            candidate.write_bytes(encode_like_original(compressed, original_bytes))
+    except BaseException:
+        if backup_path.exists():
+            print(f"中断。原文件保持原样或已是通过验证的结果；原文备份在：{backup_path}")
+        raise
+    finally:
+        if candidate is not None:
+            candidate.unlink(missing_ok=True)
 
     return True
